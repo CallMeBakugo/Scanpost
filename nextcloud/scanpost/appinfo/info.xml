@@ -1,0 +1,8 @@
+<?xml version="1.0"?>
+<info xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="https://apps.nextcloud.com/schema/apps/info.xsd">
+  <id>scanpost</id><name>Scanpost</name><summary>Searchable inbox for mobile scans</summary>
+  <description>Archives tagged Scanpost uploads after Paperless OCR and indexes their text for the receiving account.</description>
+  <version>1.0.0</version><licence>agpl</licence><author>Scanpost contributors</author><namespace>Scanpost</namespace>
+  <category>files</category><dependencies><nextcloud min-version="35" max-version="35"/></dependencies>
+  <background-jobs><job>OCA\Scanpost\BackgroundJob\Archive</job></background-jobs>
+</info>

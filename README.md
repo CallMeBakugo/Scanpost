@@ -1,0 +1,42 @@
+# Scanpost
+
+Scanpost is a native Android scanner for a Paperless-ngx OCR server and a Nextcloud archive. The camera writes into the app’s private storage. Selected images are imported in picker order. Each image becomes one PDF page. Capture in the app when you want the only lasting file to be the OCR PDF on Nextcloud. Previously saved gallery images remain under your control.
+
+## Use on GrapheneOS
+
+1. In Obtainium, add the Scanpost GitHub repository and install the signed APK on Android 13 or newer. For a private repository, configure a GitHub token with read access to its contents in Obtainium. Allow Scanpost network access in GrapheneOS.
+2. Open **Connection**. Enter your Paperless HTTPS address and the API token for the dedicated `scanpost-mobile` account. On the Docker host, run `sh server/show-phone-token.sh` to retrieve the token for the phone. Android Keystore protects the saved credential. No Google Play services are needed.
+3. Choose **Scan a page** or **Add images**. Add more pages in document order, tap a thumbnail to review, then enter a title and optional comma-separated tags.
+4. Tap **Send to inbox**. Close the app if desired. The outbox survives offline use and restarts. Android retries when network access is available. Force-stopping the app pauses Android jobs until the app is reopened.
+5. Find the finished PDF under **Scans → Inbox** in Nextcloud. Use global search and look under **Scanned documents** for matches in titles, tags or OCR text. Tags are preserved in the filename and Scanpost’s private search index. Moving or renaming a PDF within the account normally preserves its file ID and search link.
+
+## File lifetime
+
+- Queuing atomically transfers the draft into a private PDF outbox and removes Scanpost's page images. After a matching Paperless consumption task succeeds, Scanpost removes the queued PDF on its next check. Failure or a missing receipt keeps the PDF available for review. The last delivery label contains a title, without page images.
+- Paperless applies the dedicated routing tag and runs its ordinary OCR pipeline. The Nextcloud cron worker accepts only the configured owner, routing tag, and Scanpost-generated original filename. Multi-version documents are held for review.
+- The exporter requires extracted text and a distinct Paperless archive, verifies its published checksum and size, saves it through Nextcloud Files, then reads it back and checks SHA-256. It records the Nextcloud file ID and rechecks the source revision before deleting the single Paperless document and purging that exact trash ID. A mismatch or missing archive leaves the source available. A completely blank or illegible scan can need review in Paperless.
+- Nextcloud keeps one PDF and a database search index. Paperless retains normal task history and its own service data. Existing documents, backups, and other users’ files are outside the mobile workflow. A device must reconnect to finish its local cleanup.
+- If a queued PDF shows a missing receipt, search Nextcloud and Paperless first. Use **Clear copy** if you find the delivered scan. Use **Retry upload** if delivery failed. Server-side holds appear in the Nextcloud log under the Scanpost app.
+
+## Server installation
+
+The included integration targets Nextcloud 35 and Paperless-ngx 3.5 (REST API v10). Both Nextcloud web and cron containers must share the app directory. No Docker socket is mounted into a service. The companion runs through the existing Nextcloud background-job scheduler. With a five-minute cron, a successful scan generally appears at the next tick.
+
+Copy `nextcloud/scanpost` into Nextcloud’s `custom_apps` directory. On the Docker host, enable it and run the provisioning helper with the destination Nextcloud user and Paperless address.
+
+```sh
+docker exec -u www-data nextcloud-app php occ app:enable scanpost
+python3 server/provision.py NEXTCLOUD_USER https://paperless.example.com
+```
+
+The helper uses the `paperless` and `nextcloud-app` container names. It creates the non-admin service user and routing tag, stores its token as a sensitive Nextcloud app setting, and starts with source cleanup disabled. Run the Scanpost cron job with an image-only disposable scan. After verifying the archived PDF through Nextcloud, enable cleanup.
+
+```sh
+docker exec -u www-data nextcloud-app php occ config:app:set scanpost cleanup --value=enabled
+```
+
+To suspend future Paperless deletions, set the same value to `disabled`. To display the pairing token privately on the Docker host, run `sh server/show-phone-token.sh`. Back up the Nextcloud database together with the files to preserve the search index and delivery receipts.
+
+## Android build
+
+The Android app uses the platform camera, file picker, graphics and job scheduler APIs. It has no third-party mobile SDK dependencies. Set `ANDROID_JAR` to an Android 36 platform JAR, `BUILD_TOOLS` to Android build-tools 36, `SCANPOST_KEYSTORE` to a signing keystore, and `SCANPOST_SIGN_PASS` to its password. Then run `android/build.sh /absolute/path/to/Scanpost.apk`. Keep the signing key for in-place updates.

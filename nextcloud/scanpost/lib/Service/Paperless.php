@@ -1,0 +1,28 @@
+<?php
+namespace OCA\Scanpost\Service;
+use OCP\IAppConfig;
+use RuntimeException;
+final class Paperless {
+    public function __construct(private IAppConfig $config) {}
+    public function setting(string $key): string {
+        $value = $this->config->getValueString('scanpost', $key, '');
+        if ($value === '') throw new RuntimeException("Missing Scanpost setting $key");
+        return $value;
+    }
+    public function call(string $path, string $method='GET', ?array $body=null, bool $allowMissing=false, bool $binary=false): mixed {
+        $base = rtrim($this->setting('paperless'),'/');
+        if (!str_starts_with($base,'https://') || !str_starts_with($path,'/api/')) throw new RuntimeException('Invalid API URL');
+        $ch = curl_init($base.$path);
+        curl_setopt_array($ch, [
+            CURLOPT_RETURNTRANSFER=>true, CURLOPT_CUSTOMREQUEST=>$method, CURLOPT_CONNECTTIMEOUT=>10,
+            CURLOPT_TIMEOUT=>120, CURLOPT_FOLLOWLOCATION=>false, CURLOPT_PROTOCOLS=>CURLPROTO_HTTPS,
+            CURLOPT_HTTPHEADER=>['Authorization: Token '.$this->setting('token'),'Accept: application/json; version=10','Content-Type: application/json'],
+        ]);
+        if ($body !== null) curl_setopt($ch,CURLOPT_POSTFIELDS,json_encode($body, JSON_THROW_ON_ERROR));
+        $result = curl_exec($ch);
+        $code = curl_getinfo($ch,CURLINFO_RESPONSE_CODE);
+        if ($allowMissing && $code === 404) return null;
+        if ($result === false || $code < 200 || $code >= 300) throw new RuntimeException("Paperless $method returned HTTP $code");
+        return $binary || $result === '' ? $result : json_decode($result,true,512,JSON_THROW_ON_ERROR);
+    }
+}

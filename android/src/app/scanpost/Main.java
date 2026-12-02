@@ -1,0 +1,152 @@
+package app.scanpost;
+import android.app.*;
+import android.content.*;
+import android.graphics.*;
+import android.graphics.drawable.GradientDrawable;
+import android.net.Uri;
+import android.os.*;
+import android.provider.MediaStore;
+import android.text.*;
+import android.view.*;
+import android.widget.*;
+import java.io.*;
+import java.text.SimpleDateFormat;
+import java.util.*;
+import org.json.*;
+
+public final class Main extends Activity {
+    static final int INK=0xff193b34, PAPER=0xfff8f7f1, GREEN=0xff205846, MUTED=0xff52665c;
+    private LinearLayout body, pageList, outbox;
+    private TextView count;
+    private EditText title,tags;
+    private Button send;
+    private boolean busy;
+    private final BroadcastReceiver updates=new BroadcastReceiver(){public void onReceive(Context c,Intent i){refreshOutbox();}};
+    private int dp(int n){return Math.round(getResources().getDisplayMetrics().density*n);}
+    @Override public void onCreate(Bundle state){
+        super.onCreate(state);
+        getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
+        String id=getSharedPreferences("draft",0).getString("id","");
+        if(!id.isEmpty()&&new File(Scans.queue(this),id).isDirectory()){
+            try{Scans.finishDraft(this);}catch(Exception e){toast(e);}
+        }
+        build();registerReceiver(updates,new IntentFilter("app.scanpost.UPDATE"),Context.RECEIVER_NOT_EXPORTED);
+        if(new File(Scans.queue(this),"").list().length>0)Delivery.kick(this);
+    }
+    private final Handler handler=new Handler(Looper.getMainLooper());
+    private final Runnable receipts=new Runnable(){public void run(){
+        File[] ready=Scans.queue(Main.this).listFiles(f->f.isDirectory()&&!f.getName().startsWith("."));
+        if(ready!=null&&ready.length>0)Delivery.check(Main.this);
+        handler.postDelayed(this,15000);
+    }};
+    @Override protected void onStart(){super.onStart();handler.post(receipts);}
+    @Override protected void onStop(){handler.removeCallbacks(receipts);super.onStop();}
+    @Override public void onDestroy(){unregisterReceiver(updates);super.onDestroy();}
+    private LinearLayout column(){LinearLayout l=new LinearLayout(this);l.setOrientation(LinearLayout.VERTICAL);return l;}
+    private TextView label(String text,int size,int color){
+        TextView v=new TextView(this);v.setText(text);v.setTextSize(size);v.setTextColor(color);v.setGravity(Gravity.CENTER_VERTICAL);return v;
+    }
+    private void gap(LinearLayout l,int h){View v=new View(this);l.addView(v,new LinearLayout.LayoutParams(1,dp(h)));}
+    private GradientDrawable bg(int color,int edge){GradientDrawable d=new GradientDrawable();d.setColor(color);d.setCornerRadius(dp(12));if(edge!=0)d.setStroke(dp(1),edge);return d;}
+    private Button button(String text,boolean primary,View.OnClickListener click){
+        Button b=new Button(this);b.setText(text);b.setAllCaps(false);b.setTextSize(15);b.setTextColor(primary?0xffffffff:INK);
+        b.setBackground(bg(primary?GREEN:0xffe5ecdf,0));b.setPadding(dp(14),0,dp(14),0);b.setOnClickListener(click);return b;
+    }
+    private void buttons(LinearLayout parent,Button first,Button second){
+        LinearLayout row=new LinearLayout(this);parent.addView(row);
+        row.addView(first,new LinearLayout.LayoutParams(0,dp(48),1));row.addView(new View(this),new LinearLayout.LayoutParams(dp(8),1));
+        row.addView(second,new LinearLayout.LayoutParams(0,dp(48),1));
+    }
+    private EditText input(String hint,String value){
+        EditText e=new EditText(this);e.setHint(hint);e.setSingleLine();e.setTextSize(16);e.setTextColor(INK);
+        e.setText(value);e.setPadding(dp(12),0,dp(12),0);e.setMinHeight(dp(48));e.setBackground(bg(0xfffefefa,0xffc7cfc1));return e;
+    }
+    private void bind(EditText e,String key,int limit){
+        e.setFilters(new InputFilter[]{new InputFilter.LengthFilter(limit)});
+        e.addTextChangedListener(new TextWatcher(){public void beforeTextChanged(CharSequence s,int start,int count,int after){}
+          public void onTextChanged(CharSequence s,int start,int before,int count){getSharedPreferences("draft",0).edit().putString(key,s.toString()).apply();}
+          public void afterTextChanged(Editable s){}});
+    }
+    private void build(){
+        ScrollView sc=new ScrollView(this);sc.setBackgroundColor(PAPER);sc.setFillViewport(true);
+        sc.setOnApplyWindowInsetsListener((v,in)->{android.graphics.Insets b=in.getInsets(WindowInsets.Type.systemBars()|WindowInsets.Type.displayCutout()|WindowInsets.Type.ime());v.setPadding(b.left,b.top,b.right,b.bottom);return in;});
+        body=column();body.setFocusableInTouchMode(true);body.setPadding(dp(20),dp(16),dp(20),dp(36));sc.addView(body);setContentView(sc);
+        LinearLayout head=new LinearLayout(this);head.setGravity(Gravity.CENTER_VERTICAL);body.addView(head);
+        TextView brand=label("Scanpost",30,INK);brand.setTypeface(Typeface.SERIF,Typeface.BOLD);head.addView(brand,new LinearLayout.LayoutParams(0,dp(54),1));
+        head.addView(button("Connection",false,v->connection()),new LinearLayout.LayoutParams(-2,dp(44)));
+        gap(body,20);TextView heading=label("New scan",22,INK);body.addView(heading);gap(body,8);
+        buttons(body,button("Scan a page",true,v->camera()),button("Add images",false,v->pick()));
+        gap(body,15);count=label("",14,MUTED);body.addView(count);pageList=column();body.addView(pageList);
+        gap(body,14);body.addView(label("Document title",14,MUTED));gap(body,5);
+        SharedPreferences p=getSharedPreferences("draft",0);title=input("Untitled scan",p.getString("title",""));body.addView(title);bind(title,"title",100);
+        gap(body,12);body.addView(label("Tags",14,MUTED));gap(body,5);tags=input("e.g. receipts, home",p.getString("tags",""));body.addView(tags);bind(tags,"tags",200);
+        gap(body,16);send=button("Send to inbox",true,v->submit());body.addView(send,new LinearLayout.LayoutParams(-1,dp(52)));
+        gap(body,20);outbox=column();body.addView(outbox);refreshPages();refreshOutbox();
+    }
+    private void refreshPages(){
+        File[] files=Scans.pages(this);count.setText(files.length==0?"No pages yet":files.length+(files.length==1?" page":" pages")+" · PDF order");
+        send.setEnabled(files.length>0&&!busy);send.setAlpha(send.isEnabled()?1f:.45f);pageList.removeAllViews();
+        int n=0;
+        for(File f:files){
+            LinearLayout row=new LinearLayout(this);row.setGravity(Gravity.CENTER_VERTICAL);pageList.addView(row);
+            ImageView preview=new ImageView(this);BitmapFactory.Options opt=new BitmapFactory.Options();opt.inSampleSize=16;
+            preview.setImageBitmap(BitmapFactory.decodeFile(f.getPath(),opt));preview.setScaleType(ImageView.ScaleType.FIT_CENTER);
+            row.addView(preview,new LinearLayout.LayoutParams(dp(54),dp(60)));row.addView(label("Page "+(++n),15,INK),new LinearLayout.LayoutParams(0,dp(48),1));
+            preview.setOnClickListener(v->{ImageView full=new ImageView(this);BitmapFactory.Options o=new BitmapFactory.Options();o.inSampleSize=2;full.setImageBitmap(BitmapFactory.decodeFile(f.getPath(),o));full.setAdjustViewBounds(true);new AlertDialog.Builder(this).setView(full).setPositiveButton("Done",null).show();});
+            row.addView(button("Remove",false,v->{if(busy)return;new AlertDialog.Builder(this).setMessage("Remove this page from the draft?").setNegativeButton("Keep",null).setPositiveButton("Remove",(d,w)->{if(f.delete())refreshPages();}).show();}),new LinearLayout.LayoutParams(-2,dp(44)));
+        }
+    }
+    private void refreshOutbox(){
+        if(outbox==null)return;outbox.removeAllViews();File[] dirs=Scans.queue(this).listFiles(f->f.isDirectory()&&!f.getName().startsWith("."));
+        if(dirs!=null&&dirs.length>0){outbox.addView(label("Outbox",21,INK));
+            for(File dir:dirs){try{JSONObject s=Scans.read(new File(dir,"state.json"));gap(outbox,8);
+                outbox.addView(label(s.getString("title"),16,INK));outbox.addView(label(s.optString("message","Queued for upload"),14,MUTED));
+                if(s.optBoolean("held")){buttons(outbox,button("Retry upload",false,v->new AlertDialog.Builder(this).setMessage("Retry this PDF after checking that it is missing from Nextcloud and Paperless?").setNegativeButton("Cancel",null).setPositiveButton("Retry",(d,w)->Delivery.retry(this,dir)).show()),
+                    button("Clear copy",false,v->new AlertDialog.Builder(this).setMessage("Permanently remove this queued PDF from this phone?").setNegativeButton("Keep",null).setPositiveButton("Remove",(d,w)->{try{Scans.remove(dir);refreshOutbox();}catch(Exception e){toast(e);}}).show()));}
+            }catch(Exception ignored){}}
+        }
+        String last=getSharedPreferences("delivery",0).getString("last","");if(!last.isEmpty())outbox.addView(label(last,14,MUTED));
+    }
+    private void connection(){
+        LinearLayout box=column();box.setPadding(dp(20),dp(12),dp(20),0);
+        box.addView(label("Paperless server",14,MUTED));EditText url=input("https://paperless.example.com",Access.base(this));url.setInputType(17);box.addView(url);
+        gap(box,12);box.addView(label("Scanpost API token",14,MUTED));EditText token=input("Paste token","");token.setInputType(129);box.addView(token);
+        AlertDialog dialog=new AlertDialog.Builder(this).setTitle("Connection").setView(box).setNegativeButton("Cancel",null).setPositiveButton("Save",null).create();
+        dialog.setOnShowListener(v->dialog.getButton(-1).setOnClickListener(b->{try{Access.save(this,url.getText().toString(),token.getText().toString());dialog.dismiss();Delivery.kick(this);}catch(Exception e){toast(e);}}));dialog.show();
+    }
+    private void camera(){
+        if(busy)return;
+        try{File f=Capture.file(this);java.nio.file.Files.deleteIfExists(f.toPath());
+            Intent intent=new Intent(MediaStore.ACTION_IMAGE_CAPTURE);intent.putExtra(MediaStore.EXTRA_OUTPUT,Capture.URI);
+            intent.setClipData(ClipData.newRawUri("Scanpost page",Capture.URI));
+            intent.addFlags(Intent.FLAG_GRANT_WRITE_URI_PERMISSION|Intent.FLAG_GRANT_READ_URI_PERMISSION);
+            startActivityForResult(intent,10);
+        }catch(Exception e){toast(e);}
+    }
+    private void pick(){if(busy)return;Intent i=new Intent(Intent.ACTION_OPEN_DOCUMENT);i.addCategory(Intent.CATEGORY_OPENABLE);i.setType("image/*");i.putExtra(Intent.EXTRA_ALLOW_MULTIPLE,true);startActivityForResult(i,11);}
+    @Override protected void onActivityResult(int request,int result,Intent data){
+        super.onActivityResult(request,result,data);
+        if(request==10){revokeUriPermission(Capture.URI,Intent.FLAG_GRANT_WRITE_URI_PERMISSION|Intent.FLAG_GRANT_READ_URI_PERMISSION);}
+        if(result!=RESULT_OK){if(request==10)Capture.file(this).delete();return;}
+        task(()->{if(request==10){File f=Capture.file(this);Scans.page(this,ImageDecoder.createSource(f));java.nio.file.Files.deleteIfExists(f.toPath());}
+            else if(request==11&&data!=null){if(data.getClipData()!=null){for(int j=0;j<data.getClipData().getItemCount();j++)add(data.getClipData().getItemAt(j).getUri());}else if(data.getData()!=null)add(data.getData());}});
+    }
+    private void add(Uri uri)throws Exception{Scans.page(this,ImageDecoder.createSource(getContentResolver(),uri));}
+    private void submit(){
+        if(busy)return;if(Access.base(this).isEmpty()){connection();return;}
+        String text=title.getText().toString().trim(),labels=tags.getText().toString().trim();
+        String name=text.isEmpty()?"Scan "+new SimpleDateFormat("yyyy-MM-dd HH.mm",Locale.ROOT).format(new Date()):text;
+        task(()->{Scans.enqueue(this,name,labels);Delivery.kick(this);});
+    }
+    interface Work{void run()throws Exception;}
+    private void task(Work w){
+        if(busy)return;busy=true;setRequestedOrientation(android.content.pm.ActivityInfo.SCREEN_ORIENTATION_LOCKED);
+        getWindow().addFlags(WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE);send.setText("Working…");send.setEnabled(false);
+        new Thread(()->{try{w.run();}catch(Exception e){runOnUiThread(()->toast(e));}
+            finally{runOnUiThread(()->{if(isDestroyed())return;busy=false;getWindow().clearFlags(WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE);
+                setRequestedOrientation(android.content.pm.ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED);
+                if(Scans.pages(this).length==0){title.setText("");tags.setText("");}
+                send.setText("Send to inbox");refreshPages();refreshOutbox();});}}).start();
+    }
+    private void toast(Exception e){Toast.makeText(this,e.getMessage()==null?"Operation failed":e.getMessage(),Toast.LENGTH_LONG).show();}
+}
