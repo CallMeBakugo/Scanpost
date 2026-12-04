@@ -1,10 +1,16 @@
+<img src="docs/launcher.png" alt="Scanpost Android launcher icon" width="104" height="104">
+
 # Scanpost
 
 Scanpost is a native Android scanner for a Paperless-ngx OCR server and a Nextcloud archive. The camera writes into the app’s private storage. Selected images are imported in picker order. Each image becomes one PDF page. Capture in the app when you want the only lasting file to be the OCR PDF on Nextcloud. Previously saved gallery images remain under your control.
 
+## From camera to searchable PDF
+
+Install the [server integration](#server-installation) first if you run the archive. A phone user needs the Paperless HTTPS address, a dedicated account token and access to the destination Nextcloud account. Scanpost queues a multi-page PDF even when the phone is offline.
+
 ## Use on GrapheneOS
 
-1. In Obtainium, add the Scanpost GitHub repository and install the signed APK on Android 13 or newer. For a private repository, configure a GitHub token with read access to its contents in Obtainium. Allow Scanpost network access in GrapheneOS.
+1. Requires Android 13 or newer. Download the signed APK from [GitHub Releases](https://github.com/CallMeBakugo/Scanpost/releases/latest), or paste `https://github.com/CallMeBakugo/Scanpost` into **Add App** in Obtainium to receive updates. On GrapheneOS, allow Scanpost network access.
 2. Open **Connection**. Enter your Paperless HTTPS address and the API token for the dedicated `scanpost-mobile` account. On the Docker host, run `sh server/show-phone-token.sh` to retrieve the token for the phone. Android Keystore protects the saved credential. No Google Play services are needed.
 3. Choose **Scan a page** or **Add images**. Add more pages in document order, tap a thumbnail to review, then enter a title and optional comma-separated tags.
 4. Tap **Send to inbox**. Close the app if desired. The outbox survives offline use and restarts. Android retries when network access is available. Force-stopping the app pauses Android jobs until the app is reopened.
@@ -39,4 +45,12 @@ To suspend future Paperless deletions, set the same value to `disabled`. To disp
 
 ## Android build
 
-The Android app uses the platform camera, file picker, graphics and job scheduler APIs. It has no third-party mobile SDK dependencies. Set `ANDROID_JAR` to an Android 36 platform JAR, `BUILD_TOOLS` to Android build-tools 36, `SCANPOST_KEYSTORE` to a signing keystore, and `SCANPOST_SIGN_PASS` to its password. Then run `android/build.sh /absolute/path/to/Scanpost.apk`. Keep the signing key for in-place updates.
+The Android app uses the platform camera, file picker, graphics and job scheduler APIs. It has no third-party mobile SDK dependencies. Use JDK 17 or newer, Android SDK Platform 36, Build Tools 36.0.0 and Info-ZIP. From the repository root, set `ANDROID_HOME` to the SDK directory and run the following.
+
+```sh
+export ANDROID_JAR="$ANDROID_HOME/platforms/android-36/android.jar"
+export BUILD_TOOLS="$ANDROID_HOME/build-tools/36.0.0"
+android/build.sh --unsigned "$PWD/scanpost-unsigned.apk"
+```
+
+For an installable signed build, set `SCANPOST_KEYSTORE` to your keystore and `SCANPOST_SIGN_PASS` to its password in your local environment. Run `android/build.sh "$PWD/scanpost.apk"`. Keep the signing key for in-place updates.
