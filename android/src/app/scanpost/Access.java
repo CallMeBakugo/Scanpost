@@ -28,7 +28,7 @@ final class Access {
         URI uri=new URI(url.trim());
         if(!"https".equals(uri.getScheme())||uri.getHost()==null||uri.getUserInfo()!=null||uri.getQuery()!=null||uri.getFragment()!=null)
             throw new IOException("Enter the HTTPS address of Paperless.");
-        if(!token.trim().matches("[A-Za-z0-9._~-]{12,256}"))throw new IOException("Enter the Scanpost account token.");
+        if(!token.trim().matches("[A-Za-z0-9._~-]{12,256}"))throw new IOException("Enter the DigitalReceipts account token.");
         String base=url.trim().replaceAll("/+$","");
         if(!base(c).isEmpty()&&!base(c).equals(base)&&Scans.queue(c).list().length!=0)throw new IOException("Finish pending uploads before changing servers.");
         Cipher cipher=Cipher.getInstance("AES/GCM/NoPadding");cipher.init(Cipher.ENCRYPT_MODE,key());
@@ -51,7 +51,7 @@ final class Access {
     }
     static String response(HttpURLConnection c)throws Exception{
         int code=c.getResponseCode();
-        if(code<200||code>299)throw new IOException("Paperless returned HTTP "+code+(code==401||code==403?". Check the Scanpost token.":"."));
+        if(code<200||code>299)throw new IOException("Paperless returned HTTP "+code+(code==401||code==403?". Check the DigitalReceipts token.":"."));
         try(InputStream in=c.getInputStream()){return new String(in.readAllBytes(),"UTF-8");}
     }
     JSONObject get(String path)throws Exception{
@@ -64,7 +64,7 @@ final class Access {
             for(int i=0;i<rows.length();i++){JSONObject t=rows.getJSONObject(i);if(t.getString("name").equalsIgnoreCase(name))return t.getInt("id");}
             if(list.isNull("next"))break;
         }
-        if(!create)throw new IOException("Scanpost Inbox is missing. Check the paired account.");
+        if(!create)throw new IOException("The routing tag \"Scanpost Inbox\" is missing. Check the paired account.");
         HttpURLConnection c=open("tags/","POST");
         try{c.setDoOutput(true);c.setRequestProperty("Content-Type","application/json");
             try(OutputStream o=c.getOutputStream()){o.write(new JSONObject().put("name",name).toString().getBytes("UTF-8"));}

@@ -6,7 +6,7 @@ final class Paperless {
     public function __construct(private IAppConfig $config) {}
     public function setting(string $key): string {
         $value = $this->config->getValueString('scanpost', $key, '');
-        if ($value === '') throw new RuntimeException("Missing Scanpost setting $key");
+        if ($value === '') throw new RuntimeException("Missing DigitalReceipts setting $key");
         return $value;
     }
     public function call(string $path, string $method='GET', ?array $body=null, bool $allowMissing=false, bool $binary=false): mixed {

@@ -1,28 +1,28 @@
-<img src="docs/launcher.png" alt="Scanpost Android launcher icon" width="104" height="104">
+<img src="docs/launcher.png" alt="DigitalReceipts Android launcher icon" width="104" height="104">
 
-# Scanpost
+# DigitalReceipts
 
-Scanpost is a native Android scanner for a Paperless-ngx OCR server and a Nextcloud archive. The camera writes into the app’s private storage. Selected images are imported in picker order. Each image becomes one PDF page. Capture in the app when you want the only lasting file to be the OCR PDF on Nextcloud. Previously saved gallery images remain under your control.
+DigitalReceipts is a native Android scanner for a Paperless-ngx OCR server and a Nextcloud archive. The camera writes into the app’s private storage. Selected images are imported in picker order. Each image becomes one PDF page. Capture in the app when you want the only lasting file to be the OCR PDF on Nextcloud. Previously saved gallery images remain under your control.
 
 ## From camera to searchable PDF
 
-Install the [server integration](#server-installation) first if you run the archive. A phone user needs the Paperless HTTPS address, a dedicated account token and access to the destination Nextcloud account. Scanpost queues a multi-page PDF even when the phone is offline.
+Install the [server integration](#server-installation) first if you run the archive. A phone user needs the Paperless HTTPS address, a dedicated account token and access to the destination Nextcloud account. DigitalReceipts queues a multi-page PDF even when the phone is offline.
 
 ## Use on GrapheneOS
 
-1. Requires Android 13 or newer. Download the signed APK from [GitHub Releases](https://github.com/CallMeBakugo/Scanpost/releases/latest), or paste `https://github.com/CallMeBakugo/Scanpost` into **Add App** in Obtainium to receive updates. On GrapheneOS, allow Scanpost network access.
+1. Requires Android 13 or newer. Download the signed APK from [GitHub Releases](https://github.com/CallMeBakugo/DigitalReceipts/releases/latest), or paste `https://github.com/CallMeBakugo/DigitalReceipts` into **Add App** in Obtainium to receive updates. On GrapheneOS, allow DigitalReceipts network access.
 2. Open **Connection**. Enter your Paperless HTTPS address and the API token for the dedicated `scanpost-mobile` account. On the Docker host, run `sh server/show-phone-token.sh` to retrieve the token for the phone. Android Keystore protects the saved credential. No Google Play services are needed.
 3. Choose **Scan a page** or **Add images**. Add more pages in document order, tap a thumbnail to review, then enter a title and optional comma-separated tags.
 4. Tap **Send to inbox**. Close the app if desired. The outbox survives offline use and restarts. Android retries when network access is available. Force-stopping the app pauses Android jobs until the app is reopened.
-5. Find the finished PDF under **Scans → Inbox** in Nextcloud. Use global search and look under **Scanned documents** for matches in titles, tags or OCR text. Tags are preserved in the filename and Scanpost’s private search index. Moving or renaming a PDF within the account normally preserves its file ID and search link.
+5. Find the finished PDF under **Scans → Inbox** in Nextcloud. Use global search and look under **Scanned documents** for matches in titles, tags or OCR text. Tags are preserved in the filename and DigitalReceipts’s private search index. Moving or renaming a PDF within the account normally preserves its file ID and search link.
 
 ## File lifetime
 
-- Queuing atomically transfers the draft into a private PDF outbox and removes Scanpost's page images. After a matching Paperless consumption task succeeds, Scanpost removes the queued PDF on its next check. Failure or a missing receipt keeps the PDF available for review. The last delivery label contains a title, without page images.
-- Paperless applies the dedicated routing tag and runs its ordinary OCR pipeline. The Nextcloud cron worker accepts only the configured owner, routing tag, and Scanpost-generated original filename. Multi-version documents are held for review.
+- Queuing atomically transfers the draft into a private PDF outbox and removes DigitalReceipts's page images. After a matching Paperless consumption task succeeds, DigitalReceipts removes the queued PDF on its next check. Failure or a missing receipt keeps the PDF available for review. The last delivery label contains a title, without page images.
+- Paperless applies the dedicated routing tag and runs its ordinary OCR pipeline. The Nextcloud cron worker accepts only the configured owner, routing tag, and DigitalReceipts-generated original filename. Multi-version documents are held for review.
 - The exporter requires extracted text and a distinct Paperless archive, verifies its published checksum and size, saves it through Nextcloud Files, then reads it back and checks SHA-256. It records the Nextcloud file ID and rechecks the source revision before deleting the single Paperless document and purging that exact trash ID. A mismatch or missing archive leaves the source available. A completely blank or illegible scan can need review in Paperless.
 - Nextcloud keeps one PDF and a database search index. Paperless retains normal task history and its own service data. Existing documents, backups, and other users’ files are outside the mobile workflow. A device must reconnect to finish its local cleanup.
-- If a queued PDF shows a missing receipt, search Nextcloud and Paperless first. Use **Clear copy** if you find the delivered scan. Use **Retry upload** if delivery failed. Server-side holds appear in the Nextcloud log under the Scanpost app.
+- If a queued PDF shows a missing receipt, search Nextcloud and Paperless first. Use **Clear copy** if you find the delivered scan. Use **Retry upload** if delivery failed. Server-side holds appear in the Nextcloud log under the `scanpost` app ID.
 
 ## Server installation
 
@@ -35,7 +35,7 @@ docker exec -u www-data nextcloud-app php occ app:enable scanpost
 python3 server/provision.py NEXTCLOUD_USER https://paperless.example.com
 ```
 
-The helper uses the `paperless` and `nextcloud-app` container names. It creates the non-admin service user and routing tag, stores its token as a sensitive Nextcloud app setting, and starts with source cleanup disabled. Run the Scanpost cron job with an image-only disposable scan. After verifying the archived PDF through Nextcloud, enable cleanup.
+The helper uses the `paperless` and `nextcloud-app` container names. It creates the non-admin service user and routing tag, stores its token as a sensitive Nextcloud app setting, and starts with source cleanup disabled. Run the DigitalReceipts cron job with an image-only disposable scan. After verifying the archived PDF through Nextcloud, enable cleanup.
 
 ```sh
 docker exec -u www-data nextcloud-app php occ config:app:set scanpost cleanup --value=enabled
@@ -50,7 +50,7 @@ The Android app uses the platform camera, file picker, graphics and job schedule
 ```sh
 export ANDROID_JAR="$ANDROID_HOME/platforms/android-36/android.jar"
 export BUILD_TOOLS="$ANDROID_HOME/build-tools/36.0.0"
-android/build.sh --unsigned "$PWD/scanpost-unsigned.apk"
+android/build.sh --unsigned "$PWD/DigitalReceipts-unsigned.apk"
 ```
 
-For an installable signed build, set `SCANPOST_KEYSTORE` to your keystore and `SCANPOST_SIGN_PASS` to its password in your local environment. Run `android/build.sh "$PWD/scanpost.apk"`. Keep the signing key for in-place updates.
+For an installable signed build, set `SCANPOST_KEYSTORE` to your keystore and `SCANPOST_SIGN_PASS` to its password in your local environment. Run `android/build.sh "$PWD/DigitalReceipts.apk"`. Keep the signing key for in-place updates.

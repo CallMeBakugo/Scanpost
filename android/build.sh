@@ -12,9 +12,9 @@ else
     : "${SCANPOST_SIGN_PASS:?Specify the signing password}"
 fi
 if "$unsigned"; then
-    dest=${1:-scanpost-unsigned.apk}
+    dest=${1:-DigitalReceipts-unsigned.apk}
 else
-    dest=${1:-scanpost.apk}
+    dest=${1:-DigitalReceipts.apk}
 fi
 tmp=$(mktemp -d)
 trap 'rm -rf -- "$tmp"' EXIT

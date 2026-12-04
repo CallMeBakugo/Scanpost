@@ -17,11 +17,11 @@ from django.conf import settings
 from rest_framework.authtoken.models import Token
 from documents.models import Tag
 if settings.EMPTY_TRASH_DIR:
-    raise RuntimeError("Empty-trash retention is configured. Review it before enabling Scanpost.")
+    raise RuntimeError("Empty-trash retention is configured. Review it before enabling DigitalReceipts.")
 with transaction.atomic():
     user, created = get_user_model().objects.get_or_create(username="scanpost-mobile")
     if not created and (user.has_usable_password() or user.is_staff or user.is_superuser):
-        raise RuntimeError("Existing account is not the Scanpost service account.")
+        raise RuntimeError("Existing account is not the DigitalReceipts service account.")
     user.set_unusable_password()
     user.save()
     permissions = ["add_document","view_document","delete_document","view_tag","add_tag","view_paperlesstask"]
@@ -37,4 +37,4 @@ $values=json_decode(stream_get_contents(STDIN), true, flags: JSON_THROW_ON_ERROR
 $config=\\OCP\\Server::get(\\OCP\\IAppConfig::class);
 foreach($values as $key=>$value){$config->setValueString('scanpost',$key,$value,false,$key==='token');}"""
 run(["docker","exec","-i","-u","www-data","nextcloud-app","php","-r",code], json.dumps(values))
-print("Scanpost configured. Source cleanup is disabled until archive verification.")
+print("DigitalReceipts configured. Source cleanup is disabled until archive verification.")

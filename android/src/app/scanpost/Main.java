@@ -72,7 +72,11 @@ public final class Main extends Activity {
         sc.setOnApplyWindowInsetsListener((v,in)->{android.graphics.Insets b=in.getInsets(WindowInsets.Type.systemBars()|WindowInsets.Type.displayCutout()|WindowInsets.Type.ime());v.setPadding(b.left,b.top,b.right,b.bottom);return in;});
         body=column();body.setFocusableInTouchMode(true);body.setPadding(dp(20),dp(16),dp(20),dp(36));sc.addView(body);setContentView(sc);
         LinearLayout head=new LinearLayout(this);head.setGravity(Gravity.CENTER_VERTICAL);body.addView(head);
-        TextView brand=label("Scanpost",30,INK);brand.setTypeface(Typeface.SERIF,Typeface.BOLD);head.addView(brand,new LinearLayout.LayoutParams(0,dp(54),1));
+        TextView brand=label(getTitle().toString(),30,INK);
+        brand.setTypeface(Typeface.SERIF,Typeface.BOLD);
+        brand.setMaxLines(1);
+        brand.setAutoSizeTextTypeUniformWithConfiguration(14,30,1,android.util.TypedValue.COMPLEX_UNIT_SP);
+        head.addView(brand,new LinearLayout.LayoutParams(0,dp(54),1));
         head.addView(button("Connection",false,v->connection()),new LinearLayout.LayoutParams(-2,dp(44)));
         gap(body,20);TextView heading=label("New scan",22,INK);body.addView(heading);gap(body,8);
         buttons(body,button("Scan a page",true,v->camera()),button("Add images",false,v->pick()));
@@ -110,7 +114,7 @@ public final class Main extends Activity {
     private void connection(){
         LinearLayout box=column();box.setPadding(dp(20),dp(12),dp(20),0);
         box.addView(label("Paperless server",14,MUTED));EditText url=input("https://paperless.example.com",Access.base(this));url.setInputType(17);box.addView(url);
-        gap(box,12);box.addView(label("Scanpost API token",14,MUTED));EditText token=input("Paste token","");token.setInputType(129);box.addView(token);
+        gap(box,12);box.addView(label("DigitalReceipts API token",14,MUTED));EditText token=input("Paste token","");token.setInputType(129);box.addView(token);
         AlertDialog dialog=new AlertDialog.Builder(this).setTitle("Connection").setView(box).setNegativeButton("Cancel",null).setPositiveButton("Save",null).create();
         dialog.setOnShowListener(v->dialog.getButton(-1).setOnClickListener(b->{try{Access.save(this,url.getText().toString(),token.getText().toString());dialog.dismiss();Delivery.kick(this);}catch(Exception e){toast(e);}}));dialog.show();
     }
@@ -118,7 +122,7 @@ public final class Main extends Activity {
         if(busy)return;
         try{File f=Capture.file(this);java.nio.file.Files.deleteIfExists(f.toPath());
             Intent intent=new Intent(MediaStore.ACTION_IMAGE_CAPTURE);intent.putExtra(MediaStore.EXTRA_OUTPUT,Capture.URI);
-            intent.setClipData(ClipData.newRawUri("Scanpost page",Capture.URI));
+            intent.setClipData(ClipData.newRawUri("DigitalReceipts page",Capture.URI));
             intent.addFlags(Intent.FLAG_GRANT_WRITE_URI_PERMISSION|Intent.FLAG_GRANT_READ_URI_PERMISSION);
             startActivityForResult(intent,10);
         }catch(Exception e){toast(e);}

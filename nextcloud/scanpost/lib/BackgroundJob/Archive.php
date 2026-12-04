@@ -43,7 +43,7 @@ final class Archive extends TimedJob {
         foreach (array_unique($ids) as $id) {
             try { $this->process($id); }
             catch (Throwable $error) {
-                $this->log->error("Scanpost held document {id}: {reason}", ['app'=>'scanpost','id'=>$id,'reason'=>$error->getMessage()]);
+                $this->log->error("DigitalReceipts held document {id}: {reason}", ['app'=>'scanpost','id'=>$id,'reason'=>$error->getMessage()]);
             }
         }
     }
